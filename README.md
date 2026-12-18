@@ -1,48 +1,77 @@
-# LAYER — Layout-Aware Latent Evidence Reasoning for OCR-Free Key Information Extraction
+# LAYER: Layout-Aware Latent Evidence Reasoning for OCR-Free Key Information Extraction
 
-Core code accompanying **Layout-Aware Latent Evidence Reasoning for OCR-Free
-Key Information Extraction**. This archive extracts the model, layout renderer,
-grounding supervision, training loop, checkpoint loader, and OCR-free inference
-from the supplied research source. It contains no submission author metadata,
-private storage configuration, model weights, or benchmark documents.
+<p align="center">
+  <strong>ICLR 2027</strong><br>
+  Jiahao Lyu · Daiqing Wu · Liang Li · Can Ma · Yu Zhou
+</p>
 
-The archive includes presets for the two training stages, an inference entry
-point, and synthetic examples illustrating the expected data format.
+<p align="center">
+  📄 <a href="https://openreview.net/pdf?id=9IrVsGwao9">Paper</a> ·
+  📖 <a href="https://openreview.net/forum?id=9IrVsGwao9">OpenReview</a> ·
+  📊 <a href="#performance-highlights">Results</a> ·
+  🚀 <a href="#quick-start">Quick Start</a> ·
+  📝 <a href="#citation">Citation</a>
+</p>
 
-## Code map
+## 📰 News
 
-| Component | Location |
-| --- | --- |
-| Parallel latent prediction and two-pass answer training | `models/cot_compressor.py`: `forward`, `generate` |
-| Latent projection head, trainable special embeddings, LoRA setup | `models/cot_compressor_v2.py`: `CoTCompressorV2` |
-| Layout teacher rendering | `models/text_to_image.py`: `LayoutToImageRenderer` |
-| Frozen visual pathway and image/query prefixes | `models/ocr_wrapper.py`: `OCRVisionEncoder` |
-| LFA losses | `models/loss.py`: `StableLossFunctions` |
-| Reliable field/OCR matching | `scripts/ocr_grounded_kie.py`: `build_field_grounding`, `build_field_block_alignment_targets` |
-| CGCL | `models/cot_compressor.py`: `_compute_copy_aux_loss` |
-| Two-stage training and checkpoint saving | `scripts/train.py` |
-| Checkpoint reconstruction/loading | `scripts/checkpoint.py` |
-| Image/query-only inference | `scripts/infer.py` |
-| Generic JSON field metrics | `scripts/kie_metrics.py`, `scripts/score.py` |
+- 🎉 **LAYER has been accepted to ICLR 2027!**
+- We have released the core implementation, two-stage training configurations, and a synthetic document example.
 
-Historical internal names are retained to avoid breaking checkpoint keys.
-Public upstream credit is separated in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Abstract
 
-## CPU inspection
+A receipt may show a subtotal, tax, and a final total in the same column. To extract the total, a model must connect the right amount to its label using the page layout. How can we teach a vision-language model to make that connection without running OCR on every document?
 
-Use Python 3.10 or later, and run commands from this directory:
+**LAYER** uses OCR during training to teach the model where to find evidence for each requested field. Given a document image and a query, the model predicts a fixed number of latent tokens in parallel. It then uses those tokens alongside the image and query to generate a structured answer. **Inference requires only the image and query.**
+
+## How LAYER Works
+
+![LAYER architecture showing parallel latent prediction, layout-aware supervision, and structured answer generation](assets/LAYER-Figure2.png)
+
+- **Layout-aware Feature Alignment (LFA)** renders OCR text at its original page positions and aligns the predicted latent tokens with visual features of the rendered page.
+- **Confidence-Gated Contrastive Learning (CGCL)** links each answer value to the OCR regions that support it. A confidence gate filters uncertain matches during training.
+- **Parallel latent prediction** gives the language model a fixed-length representation of the evidence, independent of how many OCR blocks appear on the page.
+
+## Performance Highlights
+
+LAYER improves pooled micro-F1 by **1.66–3.45 percentage points** over answer-only supervised fine-tuning (SFT) across three backbone sizes. The largest gain occurs on the smallest model.
+
+| Backbone | Micro-F1 · SFT | Micro-F1 · LAYER | Gain | ANLS · SFT | ANLS · LAYER | Gain |
+|:---|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-0.8B | 81.70 | **85.15** | +3.45 | 91.30 | **94.27** | +2.97 |
+| Qwen3.5-2B | 85.87 | **87.81** | +1.94 | 94.36 | **95.92** | +1.56 |
+| Qwen3.5-4B | 88.32 | **89.98** | +1.66 | 95.35 | **96.89** | +1.54 |
+
+Scores are percentages and gains are percentage points. See [Table 3 of the paper](https://openreview.net/pdf?id=9IrVsGwao9#page=8) for the comparison.
+
+## Quick Start
+
+Clone the repository and run the CPU tests with Python 3.10 or later.
 
 ```bash
+git clone https://github.com/pd162/LAYER.git
+cd LAYER
 python -m pip install -r requirements-inspect.txt
 python -m unittest discover -s tests -v
-python -m scripts.make_example
 ```
 
-The bundled `examples/document.png` and JSONL files are entirely synthetic.
-These checks exercise matching, reliability gates, rendering, paths, and metrics;
-they do not download a backbone or validate GPU training.
+The tests cover field matching, confidence gates, rendering, paths, and scoring. They run without model weights or a GPU.
 
-## Training environment
+### Example
+
+The [sample receipt](examples/document.png) illustrates the input and expected output in [examples/inference.jsonl](examples/inference.jsonl).
+
+**Query** — Extract store and total as a JSON object. Return only JSON.
+
+```json
+{"store": "SAMPLE STORE", "total": "12.50"}
+```
+
+See [examples/train.jsonl](examples/train.jsonl) for the same receipt with training annotations and [Data Format](docs/DATA_FORMAT.md) for the complete schema.
+
+## Training
+
+### Environment
 
 Training requires a suitable Linux/CUDA environment and locally downloaded model
 weights. Install a matching CUDA build of PyTorch and torchvision, then the
@@ -53,6 +82,12 @@ The source uses Qwen3.5-specific Transformers classes, cache APIs, and an intern
 Gated DeltaNet helper. Use a Transformers build that exposes these APIs. The public
 [Qwen3.5 model card](https://huggingface.co/Qwen/Qwen3.5-2B#hugging-face-transformers)
 provides installation guidance.
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Prepare the model and data
 
 Set local resource paths explicitly:
 
@@ -71,20 +106,22 @@ font fallback supports inspection, but changing fonts changes rendered targets.
 Training records follow [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md). Paths inside
 records should be absolute local paths or relative to this directory. Use OCR
 metadata only for training. Dataset conversion, OCR execution, and dataset-specific
-benchmark protocols are outside this core archive.
+benchmark protocols are outside this repository.
 
-Stage I (frozen backbone, latent interface initialization):
+### Stage I · Initialize the latent interface with a frozen backbone
 
 ```bash
 python -m scripts.train --config configs/stage1.yaml --disable_run_subdir
 ```
 
-Stage II (LoRA, latent bridge, answer loss and auxiliary supervision):
+### Stage II · Jointly train the latent bridge and LoRA adapters
 
 ```bash
 python -m scripts.train --config configs/stage2.yaml --disable_run_subdir \
   --stage1_checkpoint output/checkpoints/stage1/checkpoint_epoch_3
 ```
+
+### Distributed training
 
 For distributed execution, select a GPU count appropriate for your machine and
 use the supplied DeepSpeed configuration, for example:
@@ -115,9 +152,25 @@ scoring after generation. The generic metric implementation reports JSON parse
 rate and field-level matching, **not all benchmark-specific metrics or ANLS**.
 The synthetic example demonstrates format only; it is not a quality benchmark.
 
-## Release contents
 
-The archive excludes historical launchers, experiment variants, website assets,
-bundled fonts, real datasets, outputs, credentials, source-control history, and
-machine metadata. `MANIFEST.sha256` records every submitted file except itself.
-See [docs/CHANGES.md](docs/CHANGES.md) for source preparation changes.
+## Acknowledgments
+
+LAYER builds on [Render-of-Thought](https://github.com/TencentBAC/RoT) and [Qwen3.5](https://huggingface.co/collections/Qwen/qwen35). We thank the authors for sharing their work. 
+
+## Citation
+
+If you use LAYER in your research, please cite our paper.
+
+```bibtex
+@inproceedings{lyu2027layer,
+  title     = {Layout-Aware Latent Evidence Reasoning for {OCR}-Free Key Information Extraction},
+  author    = {Lyu, Jiahao and Wu, Daiqing and Li, Liang and Ma, Can and Zhou, Yu},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2027},
+  url       = {https://openreview.net/forum?id=9IrVsGwao9}
+}
+```
+
+## License
+
+This repository is licensed under [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream credits and licensing details.
