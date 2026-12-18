@@ -1,0 +1,128 @@
+# Supplementary source preset with portable resource paths.
+data:
+  dataset_name: "kie_rot"
+  processed_dir: "data"
+  cache_dir: "data/cache"
+  train_file: "data/train.jsonl"
+  test_file: "data/test.jsonl"
+  kie_key_subset_aug: true
+  kie_key_subset_aug_prob: 0.5
+  kie_key_subset_aug_min_keys: 1
+  kie_key_subset_aug_max_keys: 20
+  kie_key_subset_aug_exclude_keys: []
+  kie_key_subset_aug_prompt_prefix: "<image>Extract structured information from the image."
+  use_grounded_prompt: false
+  grounded_prompt_max_blocks: 32
+  grounded_prompt_max_chars_per_block: 48
+  grounded_prompt_max_raw_lines: 12
+  grounded_prompt_include_bbox: false
+
+  train_split: "train"
+  test_split: "test"
+
+  save_rendered_images: false
+  rendered_images_dir: "data/rendered_images"
+  max_save_images: 100
+
+rendering:
+  image_size: 1024
+  max_pixels: 2097152
+  font_size: 16
+  background_color: "white"
+  text_color: "black"
+  padding: 40
+  line_spacing: 8
+
+ocr_model:
+  model_path: ""
+  device: "cuda"
+  dtype: "bfloat16"
+
+llm_model:
+  use_custom_llm: true
+  model_path: "checkpoints/base_model"
+  device: "cuda"
+  dtype: "bfloat16"
+
+training:
+  batch_size: 2
+  num_epochs: 3
+  learning_rate: 2e-5
+  warmup_steps: 20
+  gradient_accumulation_steps: 16
+  max_grad_norm: 1.0
+
+  fp16: false
+  bf16: true
+  dataloader_pin_memory: false
+  dataloader_num_workers: 2
+  dataloader_persistent_workers: true
+  dataloader_prefetch_factor: 2
+  dataloader_multiprocessing_context: "spawn"
+
+  use_projection_head: true
+  projection_hidden_dim: 2048
+  freeze_vision: true
+
+  enable_lora: true
+  lora_r: 128
+  lora_alpha: 64
+  lora_dropout: 0.05
+  lora_target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+
+  stage2_mode: true
+  train_lm_head_only: false
+  freeze_projection_head: false
+
+  include_img_end_loss: true
+  include_answer_loss: true
+  include_vision_loss: true
+  latent_only_lm_loss_prob: 0.3
+
+  max_vision_tokens: 256
+  max_answer_tokens: 2048
+
+  use_visual_layout_teacher: true
+  visual_layout_teacher_max_blocks: 128
+  visual_layout_teacher_show_block_index: false
+
+  use_copy_aux_loss: true
+  copy_aux_loss_weight: 0.05
+  copy_aux_min_match_score: 0.9
+  copy_aux_min_ocr_confidence: 0.9
+  copy_aux_unique_match_only: true
+  copy_aux_skip_ambiguous_spans: true
+  copy_aux_max_examples_per_sample: 8
+  copy_aux_temperature: 0.07
+
+  use_uncertainty_weighting: false
+  loss_type: "mse_only"
+  loss_weights:
+    vision_loss_weight: 0.1
+    lm_loss_weight: 1.0
+
+deepspeed:
+  config_file: "configs/deepspeed_config_zero3_offload.json"
+  zero_optimization:
+    stage: 3
+    cpu_offload: true
+  activation_checkpointing: true
+
+logging:
+  log_dir: "output/logs/stage2"
+  log_interval: 5
+  save_interval: 200
+  checkpoint_dir: "output/checkpoints/stage2"
+  keep_last_n_checkpoints: 3
+  stage1_checkpoint: "output/checkpoints/stage1/checkpoint_epoch_3"
+
+misc:
+  seed: 42
+  num_workers: 16

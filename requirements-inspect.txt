@@ -1,0 +1,4 @@
+# CPU inspection and synthetic examples only.
+numpy>=1.21
+Pillow>=9.0
+PyYAML>=6.0

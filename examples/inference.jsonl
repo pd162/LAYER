@@ -1,0 +1,1 @@
+{"id": "synthetic-001", "image": "examples/document.png", "question": "Extract store and total as a JSON object. Return only JSON.", "answer": "{\"store\": \"SAMPLE STORE\", \"total\": \"12.50\"}"}

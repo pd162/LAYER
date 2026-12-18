@@ -1,0 +1,99 @@
+# Supplementary source preset with portable resource paths.
+data:
+  dataset_name: "kie_rot"
+  processed_dir: "data"
+  cache_dir: "data/cache"
+  train_file: "data/train.jsonl"
+  test_file: "data/test.jsonl"
+
+  train_split: "train"
+  test_split: "test"
+
+  save_rendered_images: false
+  rendered_images_dir: "data/rendered_images"
+  max_save_images: 100
+
+rendering:
+  # The layout teacher uses rendered images with the existing Stage-I resolution budget.
+  image_size: 1024
+  font_size: 16
+  background_color: "white"
+  text_color: "black"
+  padding: 40
+  line_spacing: 8
+
+ocr_model:
+  # For KIE, the teacher uses the backbone vision tower instead of DeepSeek-OCR.
+  model_path: ""
+  device: "cuda"
+  dtype: "bfloat16"
+
+llm_model:
+  use_custom_llm: true
+  model_path: "checkpoints/base_model"
+  device: "cuda"
+  dtype: "bfloat16"
+
+training:
+  # Layout-aware Stage I trains only the latent alignment head and special tokens, keeping the LLM/LoRA fixed.
+  batch_size: 1
+  num_epochs: 3
+  learning_rate: 3e-4
+  warmup_steps: 0
+  gradient_accumulation_steps: 16
+  max_grad_norm: 1.0
+
+  fp16: false
+  bf16: true
+  dataloader_pin_memory: true
+  dataloader_num_workers: 8
+
+  use_projection_head: true
+  projection_hidden_dim: 2048
+  freeze_vision: true
+
+  enable_lora: false
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  lora_target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+
+  use_uncertainty_weighting: false
+  loss_type: "mse_cosine"
+
+  include_img_end_loss: false
+  include_vision_loss: true
+
+  max_vision_tokens: 256
+  max_answer_tokens: 512
+
+  # Stage-I option: use a rendered OCR-block layout as the teacher target.
+  use_visual_layout_teacher: true
+  visual_layout_teacher_max_blocks: 128
+  visual_layout_teacher_show_block_index: false
+
+  loss_weights:
+    vision_loss_weight: 1.0
+    lm_loss_weight: 0.0
+
+deepspeed:
+  config_file: "configs/deepspeed_config.json"
+  zero_optimization:
+    stage: 2
+    cpu_offload: false
+  activation_checkpointing: true
+
+logging:
+  log_dir: "output/logs/stage1"
+  log_interval: 5
+  save_interval: 200
+  checkpoint_dir: "output/checkpoints/stage1"
+  keep_last_n_checkpoints: 3
+
+misc:
+  seed: 42
+  num_workers: 4

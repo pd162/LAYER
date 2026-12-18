@@ -1,0 +1,14 @@
+# Dependency inventory, NOT the historical experiment's exact environment lock.
+# Install a CUDA-compatible torch/torchvision pair first; see README.md.
+-r requirements-inspect.txt
+torch>=2.0
+torchvision>=0.15
+transformers
+peft
+accelerate
+safetensors
+tensorboard
+tqdm>=4.62
+einops>=0.6
+qwen-vl-utils
+deepspeed>=0.12
