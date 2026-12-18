@@ -73,15 +73,6 @@ See [examples/train.jsonl](examples/train.jsonl) for the same receipt with train
 
 ### Environment
 
-Training requires a suitable Linux/CUDA environment and locally downloaded model
-weights. Install a matching CUDA build of PyTorch and torchvision, then the
-remaining dependencies in `requirements.txt`. This dependency list is not an
-exact environment lock from the original experiments.
-
-The source uses Qwen3.5-specific Transformers classes, cache APIs, and an internal
-Gated DeltaNet helper. Use a Transformers build that exposes these APIs. The public
-[Qwen3.5 model card](https://huggingface.co/Qwen/Qwen3.5-2B#hugging-face-transformers)
-provides installation guidance.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -98,15 +89,6 @@ export ROT_TEST_FILE="/path/to/test.jsonl"
 export LAYER_FONT_PATH="/path/to/font-with-required-character-coverage.ttf"
 ```
 
-The presets use a Qwen3.5-2B-style setup. No weights are bundled. The model path
-must be a local directory, not a Hub identifier. For multilingual teacher text,
-provide a font with the required glyphs; no font binaries are included. System
-font fallback supports inspection, but changing fonts changes rendered targets.
-
-Training records follow [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md). Paths inside
-records should be absolute local paths or relative to this directory. Use OCR
-metadata only for training. Dataset conversion, OCR execution, and dataset-specific
-benchmark protocols are outside this repository.
 
 ### Stage I · Initialize the latent interface with a frozen backbone
 
@@ -144,13 +126,6 @@ python -m scripts.infer --config configs/stage2.yaml \
   --input examples/inference.jsonl --output output/predictions.jsonl
 python -m scripts.score --predictions output/predictions.jsonl
 ```
-
-Only `image` and `question` are supplied to `model.generate`. The entry point
-does not read OCR annotations, pass grounding metadata, or repair predictions
-using an answer schema. Optional ground truth is copied into output for offline
-scoring after generation. The generic metric implementation reports JSON parse
-rate and field-level matching, **not all benchmark-specific metrics or ANLS**.
-The synthetic example demonstrates format only; it is not a quality benchmark.
 
 
 ## Acknowledgments
